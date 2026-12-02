@@ -1,7 +1,10 @@
 #ifndef DRV_BARO_H
 #define DRV_BARO_H
 
-void DRV_BARO_Init(void);
-void DRV_BARO_Update(void);
+#include <stdbool.h>
 
-#endif /* DRV_BARO_H */
+bool DRV_BARO_Init(void);
+
+bool DRV_BARO_Read(float *presion_mbar, float *temperatura_c);
+
+#endif

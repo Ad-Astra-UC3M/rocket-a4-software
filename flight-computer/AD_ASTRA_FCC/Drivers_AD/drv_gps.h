@@ -1,7 +1,12 @@
 #ifndef DRV_GPS_H
 #define DRV_GPS_H
 
-void DRV_GPS_Init(void);
-void DRV_GPS_Update(void);
+#include <stdbool.h>
 
-#endif /* DRV_GPS_H */
+bool DRV_GPS_Init(void);
+
+void DRV_GPS_ProcessUARTByte(char byte_recibido);
+
+bool DRV_GPS_GetPosition(float *latitud, float *longitud, float *altitud_gps);
+
+#endif

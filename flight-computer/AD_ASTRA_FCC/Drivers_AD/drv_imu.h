@@ -1,7 +1,12 @@
 #ifndef DRV_IMU_H
 #define DRV_IMU_H
 
-void DRV_IMU_Init(void);
-void DRV_IMU_Update(void);
+#include <stdbool.h>
 
-#endif /* DRV_IMU_H */
+bool DRV_IMU_Init(void);
+
+bool DRV_IMU_ReadAccel(float *ax, float *ay, float *az);
+
+bool DRV_IMU_ReadGyro(float *gx, float *gy, float *gz);
+
+#endif
