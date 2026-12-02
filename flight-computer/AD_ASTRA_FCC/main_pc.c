@@ -1,9 +1,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "App/estimador.h"
 #include "App/flight_sm.h"
+#include "Drivers/sensor_hub.h"
 
 int main(void)
 {
@@ -25,13 +27,14 @@ int main(void)
     printf(" SIMULACION ALGORITMO DE VUELO EN PC (PROYECTO AD ASTRA) \n");
     printf("=========================================================\n\n");
 
-    // Inicializar modulos del algoritmo
+    // Inicializar módulos del algoritmo
     Estimador_Init(0.0f);
     FlightSM_Init();
+    SENSOR_HUB_Init();
 
     char line_buffer[256];
 
-    // Saltar la primera linea de cabecera del CSV
+    // Saltar la primera línea de cabecera del CSV
     if (!fgets(line_buffer, sizeof(line_buffer), fp))
     {
         fclose(fp);
@@ -40,31 +43,50 @@ int main(void)
 
     EstadoVuelo_t estado_anterior = ESTADO_RAMPA;
 
+    // Variables para simular la relación de muestreo 4:1 (IMU 100 Hz vs Barómetro 25 Hz)
+    float altitud_retenida = 0.0f;
+    uint32_t contador_muestras = 0;
+
     while (fgets(line_buffer, sizeof(line_buffer), fp))
     {
         float tiempo_s = 0.0f, ax = 0.0f, ay = 0.0f, az = 0.0f;
-        float gx = 0.0f, gy = 0.0f, gz = 0.0f, presion = 0.0f, altitud = 0.0f;
+        float gx = 0.0f, gy = 0.0f, gz = 0.0f, presion = 0.0f, altitud_csv = 0.0f;
 
         // Lectura de 9 columnas estándar (Tiempo, Ax, Ay, Az, Gx, Gy, Gz, Presion, Altitud)
         int parsed = sscanf(line_buffer, "%f,%f,%f,%f,%f,%f,%f,%f,%f",
-                            &tiempo_s, &ax, &ay, &az, &gx, &gy, &gz, &presion, &altitud);
+                            &tiempo_s, &ax, &ay, &az, &gx, &gy, &gz, &presion, &altitud_csv);
 
         if (parsed < 9)
         {
             // Formato alternativo simplificado (Tiempo, Az, Altitud)
-            parsed = sscanf(line_buffer, "%f,%f,%f", &tiempo_s, &az, &altitud);
+            parsed = sscanf(line_buffer, "%f,%f,%f", &tiempo_s, &az, &altitud_csv);
 
             if (parsed < 3)
                 continue;
         }
 
         uint32_t tiempo_ms = (uint32_t)(tiempo_s * 1000.0f);
-        float dt = 0.01f; // Frecuencia de muestreo (100 Hz = 0.01 s)
+        float dt = 0.01f; // Frecuencia base de la IMU (100 Hz = 0.01 s por fila)
 
-        // 1. Filtrar y estimar altitud / velocidad vertical
-        Estimador_Update(altitud, az, dt);
+        /*
+         * RELACIÓN DE FRECUENCIAS 4:1 (SPI vs I2C):
+         * - 'az' de la IMU cambia en TODAS las filas (100 Hz).
+         * - 'altitud' de los barómetros BMP388 sólo se actualiza 1 de cada 4 filas (25 Hz).
+         */
 
-        // 2. Actualizar maquina de estados de vuelo
+        contador_muestras++;
+
+        if (contador_muestras == 1 || (contador_muestras % 4 == 0))
+        {
+            altitud_retenida = altitud_csv; // Nueva lectura del barómetro
+        }
+
+        // 1. Inyectar datos al sensor_hub e integrar con el Estimador
+        SENSOR_HUB_SetSimData(az, altitud_retenida);
+
+        Estimador_Update(SENSOR_HUB_GetAltitude(), SENSOR_HUB_GetAccelZ(), dt);
+
+        // 2. Actualizar máquina de estados de vuelo
         FlightSM_Update(tiempo_ms, dt);
 
         EstadoVuelo_t estado_actual = FlightSM_GetEstado();

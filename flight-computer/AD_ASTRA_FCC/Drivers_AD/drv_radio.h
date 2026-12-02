@@ -1,7 +1,11 @@
 #ifndef DRV_RADIO_H
 #define DRV_RADIO_H
 
-void DRV_RADIO_Init(void);
-void DRV_RADIO_Update(void);
+#include <stdint.h>
 
-#endif /* DRV_RADIO_H */
+#include <stdbool.h>
+bool DRV_RADIO_Init(void);
+
+bool DRV_RADIO_SendPacket(const uint8_t *buffer, uint16_t longitud);
+
+#endif

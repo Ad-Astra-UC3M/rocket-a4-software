@@ -11,7 +11,14 @@ void SENSOR_HUB_Init(void)
 
 void SENSOR_HUB_Update(void)
 {
-    // Lectura continua de drivers de sensores
+    // Lectura continua en hardware real (STM32)
+}
+
+// Función auxiliar para inyectar datos en simulación PC
+void SENSOR_HUB_SetSimData(float accel_z, float altitud)
+{
+    s_accel_z = accel_z;
+    s_altitud_raw = altitud;
 }
 
 float SENSOR_HUB_GetAltitude(void)
