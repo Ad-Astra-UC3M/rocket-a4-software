@@ -57,6 +57,24 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
+#define LED_STATUS_Pin GPIO_PIN_13
+#define LED_STATUS_GPIO_Port GPIOC
+#define ARM_PIN_Pin GPIO_PIN_1
+#define ARM_PIN_GPIO_Port GPIOA
+#define SD_CS_Pin GPIO_PIN_4
+#define SD_CS_GPIO_Port GPIOA
+#define IMU_CS_Pin GPIO_PIN_0
+#define IMU_CS_GPIO_Port GPIOB
+#define PYRO1_Pin GPIO_PIN_12
+#define PYRO1_GPIO_Port GPIOB
+#define PYRO2_Pin GPIO_PIN_13
+#define PYRO2_GPIO_Port GPIOB
+#define PYRO3_Pin GPIO_PIN_14
+#define PYRO3_GPIO_Port GPIOB
+#define BUZZER_Pin GPIO_PIN_3
+#define BUZZER_GPIO_Port GPIOB
+#define RADIO_RST_Pin GPIO_PIN_5
+#define RADIO_RST_GPIO_Port GPIOB
 
 /* USER CODE BEGIN Private defines */
 
