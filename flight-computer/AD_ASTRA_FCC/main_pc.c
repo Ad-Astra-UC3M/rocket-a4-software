@@ -2,10 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <math.h>   // lroundf
 
 #include "App/estimador.h"
 #include "App/flight_sm.h"
-#include "Drivers/sensor_hub.h"
+#include "App/sensor_hub.h" 
 
 int main(void)
 {
@@ -46,6 +47,7 @@ int main(void)
     // Variables para simular la relación de muestreo 4:1 (IMU 100 Hz vs Barómetro 25 Hz)
     float altitud_retenida = 0.0f;
     uint32_t contador_muestras = 0;
+    float tiempo_anterior_s = -1.0f;
 
     while (fgets(line_buffer, sizeof(line_buffer), fp))
     {
@@ -65,8 +67,20 @@ int main(void)
                 continue;
         }
 
-        uint32_t tiempo_ms = (uint32_t)(tiempo_s * 1000.0f);
-        float dt = 0.01f; // Frecuencia base de la IMU (100 Hz = 0.01 s por fila)
+        uint32_t tiempo_ms = (uint32_t)lroundf(tiempo_s * 1000.0f);
+        
+        float dt = 0.01f;                       // primera fila: 100 Hz nominal
+        if (tiempo_anterior_s >= 0.0f)
+        {
+            dt = tiempo_s - tiempo_anterior_s;
+        }
+        tiempo_anterior_s = tiempo_s;
+        
+        if (dt <= 0.0f || dt > 0.1f)            // fila repetida, tiempo hacia atrás o salto grande
+        {
+            printf("[AVISO] dt anomalo (%.4f s) en t=%.3f s, fila ignorada\n", dt, tiempo_s);
+            continue;
+        }
 
         /*
          * RELACIÓN DE FRECUENCIAS 4:1 (SPI vs I2C):
@@ -76,7 +90,7 @@ int main(void)
 
         contador_muestras++;
 
-        if (contador_muestras == 1 || (contador_muestras % 4 == 0))
+        if ((contador_muestras - 1) % 4 == 0)
         {
             altitud_retenida = altitud_csv; // Nueva lectura del barómetro
         }
