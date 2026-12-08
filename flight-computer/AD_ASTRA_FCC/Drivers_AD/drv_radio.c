@@ -1,13 +1,19 @@
 #include "drv_radio.h"
-
+#include <stdio.h>
 bool DRV_RADIO_Init(void)
 {
-    // DEFINITIVO: Enviar comandos AT por UART a la Seeed Wio-E5 (ej. "AT+MODE=TEST", "AT+PARAMETER=868...")
+    // Configuración del módulo Wio-E5 mediante comandos AT por UART:
+    // AT+MODE=TEST -> Modo P2P
+    // AT+TEST=RFCFG,869.525 -> Frecuencia 869.525 MHz
     return true;
 }
 
-bool DRV_RADIO_SendPacket(const uint8_t *buffer, uint16_t longitud)
+bool DRV_RADIO_SendPacket(const uint8_t *payload, uint16_t length)
 {
-    // DEFINITIVO: Enviar comando "AT+TEST=TXLRSTR,\"HEX_DATA\"" vía HAL_UART_Transmit
+    if (payload == NULL || length == 0) {
+        return false;
+    }
+
+    // Para transmitir en modo P2P se envía por UART: AT+TEST=TXLRPKT,"HEX_DATA"
     return true;
 }

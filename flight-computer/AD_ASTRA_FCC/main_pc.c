@@ -5,7 +5,7 @@
 
 #include "App/estimador.h"
 #include "App/flight_sm.h"
-#include "Drivers/sensor_hub.h"
+#include "App/sensor_hub.h"
 
 int main(void)
 {

@@ -92,7 +92,7 @@ int main(void)
   MX_GPIO_Init();
   /* USER CODE BEGIN 2 */
   SENSOR_HUB_Init(); 
-  Estimador_Init(0.0f); 
+  Estimador_Init(); 
   FlightSM_Init(); 
   TELEMETRIA_Init(); 
   LOGGER_Init();
