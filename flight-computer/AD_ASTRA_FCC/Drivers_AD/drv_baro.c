@@ -1,31 +1,22 @@
 #include "drv_baro.h"
-
-#include "drv_baro.h"
-
-// En el codigo definitivo se incluira:
-// #include "stm32f4xx_hal.h"
-// #include la libreria BMP388_SensorAPI
-
-#define BMP388_I2C_ADDR_1 (0x76 << 1)
-#define BMP388_I2C_ADDR_2 (0x77 << 1)
-
+#include <stddef.h>
 bool DRV_BARO_Init(void)
 {
-    // DEFINITIVO:
-    // Configurar registros de sobremuestreo x8/x16
-    // y filtro IIR del BMP388 por I2C1.
-
+    // Nota: Inicialización por I2C usando la librería oficial de Bosch o HAL_I2C
+    // Se configuran BMP388_BARO1_ADDR (0x77) y BMP388_BARO2_ADDR (0x76)
     return true;
 }
 
-bool DRV_BARO_Read(float *presion_mbar, float *temperatura_c)
+bool DRV_BARO_Read(uint8_t id_baro, float *presion_mbar, float *temp_c)
 {
-    // DEFINITIVO:
-    // Lectura I2C de registros 0x04 a 0x09
-    // y conversion a mBar.
+    if (presion_mbar == NULL || temp_c == NULL) {
+        return false;
+    }
 
-    *presion_mbar = 1013.25f;
-    *temperatura_c = 20.0f;
+    uint8_t addr = (id_baro == 1) ? BMP388_BARO1_ADDR : BMP388_BARO2_ADDR;
 
-    return true;
+    // Mientras no esté conectado el hardware real o la librería de Bosch,
+    // devolvemos false para que el banco de pruebas detecte de verdad si lee o no.
+    (void)addr;
+    return false;
 }

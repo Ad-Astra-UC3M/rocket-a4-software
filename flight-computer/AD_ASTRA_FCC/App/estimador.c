@@ -1,40 +1,47 @@
 #include "estimador.h"
 #include <math.h>
 
-static float s_altitud_filtrada = 0.0f;
-static float s_altitud_previa = 0.0f;
-static float s_velocidad_vertical = 0.0f;
-static float s_accel_x = 0.0f;
-static bool s_inicializado = false;
 
-void Estimador_Init(float altitud_base)
+static float s_altitud_suelo = 0.0f;
+static float s_altitud_filtrada = 0.0f;
+static float s_velocidad_vertical = 0.0f;
+static float s_accel_z = 0.0f;
+static bool s_suelo_fijado = false;
+
+void Estimador_Init(void)
 {
-    s_altitud_filtrada = altitud_base;
-    s_altitud_previa = altitud_base;
+    s_altitud_suelo = 0.0f;
+    s_altitud_filtrada = 0.0f;
     s_velocidad_vertical = 0.0f;
-    s_accel_x = 0.0f;
-    s_inicializado = true;
+    s_accel_z = 0.0f;
+    s_suelo_fijado = false;
 }
 
-void Estimador_Update(float altitud_raw, float ax, float dt)
+void Estimador_SetGroundReference(float altitud_suelo)
 {
-    if (!s_inicializado || dt <= 0.0f)
-        return;
+    s_altitud_suelo = altitud_suelo;
+    s_suelo_fijado = true;
+}
 
-    float delta_alt = altitud_raw - s_altitud_filtrada;
-
-    if (fabsf(delta_alt) > 50.0f)
-    {
-        altitud_raw = s_altitud_filtrada + (delta_alt > 0.0f ? 5.0f : -5.0f);
+void Estimador_Update(float altitud_raw, float accel_z, float dt)
+{
+    // Cero de referencia: La primera lectura en rampa fija la altura del suelo
+    if (!s_suelo_fijado) {
+        Estimador_SetGroundReference(altitud_raw);
     }
 
-    const float alpha = 0.25f;
-    s_altitud_filtrada = s_altitud_filtrada + alpha * (altitud_raw - s_altitud_filtrada);
+    s_accel_z = accel_z;
 
-    s_velocidad_vertical = (s_altitud_filtrada - s_altitud_previa) / dt;
-    s_altitud_previa = s_altitud_filtrada;
+    // Altitud relativa respecto a la rampa
+    float altitud_relativa = altitud_raw - s_altitud_suelo;
 
-    s_accel_x = ax;
+    // Filtrado de altitud y cálculo de velocidad vertical
+    float alt_prev = s_altitud_filtrada;
+    s_altitud_filtrada = 0.8f * s_altitud_filtrada + 0.2f * altitud_relativa;
+
+    if (dt > 0.0001f) {
+        s_velocidad_vertical = (s_altitud_filtrada - alt_prev) / dt;
+    }
 }
 
 float Estimador_GetAltitude(void)
@@ -47,7 +54,7 @@ float Estimador_GetVerticalVelocity(void)
     return s_velocidad_vertical;
 }
 
-float Estimador_GetAccelX(void)
+float Estimador_GetAccelZ(void)
 {
-    return s_accel_x;
+    return s_accel_z;
 }

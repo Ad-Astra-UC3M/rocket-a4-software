@@ -1,19 +1,30 @@
 #include "flight_sm.h"
 #include "estimador.h"
+#include <math.h>
+#include "../Drivers_AD/drv_pyro.h"
+
+#define DURACION_PULSO_PYRO_MS 1000U // Pulso exacto de 1 segundo (1000 ms)
+#define MUESTRAS_ANTIRREBOTE 3 // 3 muestras consecutivas para confirmar apogeo/main
 
 static EstadoVuelo_t s_estado_actual = ESTADO_RAMPA;
 static uint16_t s_status_bits = 0;
-static uint32_t s_tiempo_despegue_ms = 0;
+static uint32_t s_tiempo_disparo_pyro1 = 0;
+static uint32_t s_tiempo_disparo_pyro2 = 0;
 static bool s_pyro1_activo = false;
 static bool s_pyro2_activo = false;
+static int s_contador_apogeo = 0;
+static int s_contador_main = 0;
 
 void FlightSM_Init(void)
 {
     s_estado_actual = ESTADO_RAMPA;
     s_status_bits = 0;
-    s_tiempo_despegue_ms = 0;
+    s_tiempo_disparo_pyro1 = 0;
+    s_tiempo_disparo_pyro2 = 0;
     s_pyro1_activo = false;
     s_pyro2_activo = false;
+    s_contador_apogeo = 0;
+    s_contador_main = 0;
 }
 
 void FlightSM_Update(uint32_t tiempo_ms, float dt)
@@ -21,69 +32,90 @@ void FlightSM_Update(uint32_t tiempo_ms, float dt)
     (void)dt;
 
     float altitud = Estimador_GetAltitude();
-    float vz = Estimador_GetVerticalVelocity();
-    float ax = Estimador_GetAccelX();
+    float velocidad = Estimador_GetVerticalVelocity();
+    float accel_z = Estimador_GetAccelZ();
 
-    switch (s_estado_actual)
-    {
+    switch (s_estado_actual) {
+
         case ESTADO_RAMPA:
-            if (ax >= LAUNCH_ACCEL_THRESHOLD)
-            {
+            if (accel_z >= LAUNCH_ACCEL_THRESHOLD || (velocidad > 5.0f && altitud > 10.0f)) {
                 s_estado_actual = ESTADO_PROPULSADO;
-                s_tiempo_despegue_ms = tiempo_ms;
                 s_status_bits |= BIT_LAUNCH_DETECTED;
             }
             break;
 
         case ESTADO_PROPULSADO:
-            if ((tiempo_ms - s_tiempo_despegue_ms) >= BURNOUT_PRECAUTION_MS)
-            {
-                s_status_bits |= BIT_BURNOUT_EXPIRED;
+            if (altitud >= MIN_ALTITUDE_THRESHOLD) {
+                s_status_bits |= BIT_MIN_ALT_EXCEEDED;
+            }
+
+            if (velocidad <= 0.0f || accel_z < 0.0f) {
                 s_estado_actual = ESTADO_COASTING;
+                s_status_bits |= BIT_BURNOUT_EXPIRED;
             }
             break;
 
         case ESTADO_COASTING:
-            if (altitud >= MIN_ALTITUDE_THRESHOLD)
-            {
-                s_status_bits |= BIT_MIN_ALT_EXCEEDED;
-            }
-
-            if ((s_status_bits & BIT_MIN_ALT_EXCEEDED) && (vz < -1.5f))
-            {
+            // Antirrebote: Exigir 3 muestras consecutivas con velocidad <= 0 m/s
+            if (velocidad <= 0.0f) {
                 s_status_bits |= BIT_ALTITUDE_DECREASING;
-                s_status_bits |= BIT_DROGUE_COMMANDED;
+                s_contador_apogeo++;
 
-                s_pyro1_activo = true;
-                s_estado_actual = ESTADO_APOGEO_DROGUE;
+                if (s_contador_apogeo >= MUESTRAS_ANTIRREBOTE) {
+                    s_estado_actual = ESTADO_APOGEO_DROGUE;
+                    s_status_bits |= BIT_DROGUE_COMMANDED;
+
+                    // Disparo Pyro 1 (Drogue)
+                    DRV_PYRO_TriggerDrogue(true);
+                    s_tiempo_disparo_pyro1 = tiempo_ms;
+                    s_pyro1_activo = true;
+                }
+            } else {
+                s_contador_apogeo = 0;
             }
             break;
 
         case ESTADO_APOGEO_DROGUE:
-            if (altitud <= MAIN_CHUTE_ALT_HIGH)
-            {
+            // Antirrebote: Exigir 3 muestras consecutivas por debajo de la altitud de Main
+            if (altitud <= MAIN_CHUTE_ALT_HIGH) {
                 s_status_bits |= BIT_BELOW_MAIN_ALT;
-                s_status_bits |= BIT_MAIN_COMMANDED;
+                s_contador_main++;
 
-                s_pyro2_activo = true;
-                s_estado_actual = ESTADO_DESCENSO_MAIN;
+                if (s_contador_main >= MUESTRAS_ANTIRREBOTE) {
+                    s_estado_actual = ESTADO_DESCENSO_MAIN;
+                    s_status_bits |= BIT_MAIN_COMMANDED;
+
+                    // Disparo Pyro 2 (Main)
+                    DRV_PYRO_TriggerMain(true);
+                    s_tiempo_disparo_pyro2 = tiempo_ms;
+                    s_pyro2_activo = true;
+                }
+            } else {
+                s_contador_main = 0;
             }
             break;
 
         case ESTADO_DESCENSO_MAIN:
-            if (vz > -0.5f && vz < 0.5f && altitud < 50.0f)
-            {
+            if (altitud < 5.0f && fabsf(velocidad) < 0.5f) {
                 s_estado_actual = ESTADO_ATERRIZADO;
             }
             break;
 
         case ESTADO_ATERRIZADO:
-            s_pyro1_activo = false;
-            s_pyro2_activo = false;
             break;
+    }
 
-        default:
-            break;
+    // -------------------------------------------------------------
+    // TEMPORIZADOR: APAGAR PULSO PIROTÉCNICO A LOS 1000 MS (1 S)
+    // -------------------------------------------------------------
+    if (s_pyro1_activo && (tiempo_ms - s_tiempo_disparo_pyro1 >= DURACION_PULSO_PYRO_MS)) {
+        DRV_PYRO_TriggerDrogue(false);
+        s_pyro1_activo = false;
+    }
+
+    if (s_pyro2_activo && (tiempo_ms - s_tiempo_disparo_pyro2 >= DURACION_PULSO_PYRO_MS)) {
+        DRV_PYRO_TriggerMain(false);
+        s_pyro2_activo = false;
     }
 }
 
