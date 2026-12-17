@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #include <stdbool.h>
+#define RADIO_FREQ_MHZ 869.525f
+
 bool DRV_RADIO_Init(void);
 
 bool DRV_RADIO_SendPacket(const uint8_t *buffer, uint16_t longitud);

@@ -18,6 +18,7 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
+#include "fatfs.h"
 #include "i2c.h"
 #include "spi.h"
 #include "usart.h"
@@ -25,11 +26,17 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "sensor_hub.h" 
-#include "estimador.h" 
-#include "flight_sm.h" 
-#include "telemetria.h" 
+#include <stdio.h>
+#include "usart.h"
+#include "sensor_hub.h"
+#include "estimador.h"
+#include "flight_sm.h"
+#include "telemetria.h"
 #include "logger.h"
+
+/* Comenta o borra esta línea cuando termines las pruebas y quieras activar el vuelo real */
+#define RUN_HARDWARE_TESTS
+void TEST_RunAll(void);
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -61,7 +68,12 @@ void SystemClock_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
+int _write(int file, char *ptr, int len)
+{
+    (void)file;
+    HAL_UART_Transmit(&huart6, (uint8_t *)ptr, (uint16_t)len, 100);
+    return len;
+}
 /* USER CODE END 0 */
 
 /**
@@ -96,33 +108,39 @@ int main(void)
   MX_SPI1_Init();
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
-  MX_USART6_UART_Init();
   MX_I2C1_Init();
+  MX_FATFS_Init();
+  MX_USART6_UART_Init();
   /* USER CODE BEGIN 2 */
-  SENSOR_HUB_Init(); 
-  Estimador_Init(0.0f); 
-  FlightSM_Init(); 
-  TELEMETRIA_Init(); 
+    /* USER CODE BEGIN 2 */
+#ifdef RUN_HARDWARE_TESTS
+  TEST_RunAll();
+#else
+  SENSOR_HUB_Init();
+  Estimador_Init();
+  FlightSM_Init();
+  TELEMETRIA_Init();
   LOGGER_Init();
+#endif
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+#ifdef RUN_HARDWARE_TESTS
+    HAL_Delay(1000);
+#else
     SENSOR_HUB_Update();
-
-      float altitud_raw = SENSOR_HUB_GetAltitude();
-      float accel_z = SENSOR_HUB_GetAccelZ();
-      float dt = 0.01f;
-
-      Estimador_Update(altitud_raw, accel_z, dt);
-      FlightSM_Update(HAL_GetTick(), dt);
-
-      LOGGER_Update();
-      TELEMETRIA_Update();
-
-      HAL_Delay(10);
+    float altitud_raw = SENSOR_HUB_GetAltitude();
+    float accel_z = SENSOR_HUB_GetAccelZ();
+    float dt = 0.01f;
+    Estimador_Update(altitud_raw, accel_z, dt);
+    FlightSM_Update(HAL_GetTick(), dt);
+    LOGGER_Update();
+    TELEMETRIA_Update();
+    HAL_Delay(10);
+#endif
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

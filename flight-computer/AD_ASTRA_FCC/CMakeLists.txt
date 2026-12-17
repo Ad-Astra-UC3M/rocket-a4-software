@@ -58,6 +58,9 @@ target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     Drivers_AD/drv_pyro.c 
     Drivers_AD/drv_sd.c 
     Drivers_AD/drv_radio.c
+    Drivers_AD/drv_buzzer.c
+    test/test_main.c
+
     # Add user sources here
 )
 
