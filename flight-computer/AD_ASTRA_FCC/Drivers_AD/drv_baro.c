@@ -157,5 +157,8 @@ bool DRV_BARO_Read(uint8_t id_baro, float *presion_mbar, float *temp_c)
     *temp_c = (float)t_lin;
     *presion_mbar = (float)(press_pa / 100.0); // Pa -> mbar (hPa)
 
-    return true;
+    // Mientras no esté conectado el hardware real o la librería de Bosch,
+    // devolvemos false para que el banco de pruebas detecte de verdad si lee o no.
+    (void)addr;
+    return false;
 }
