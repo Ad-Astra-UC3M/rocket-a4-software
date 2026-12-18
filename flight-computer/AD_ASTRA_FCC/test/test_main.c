@@ -4,7 +4,6 @@
 #include <string.h>
 #include "test_config.h"
 
-
 // Reutilizamos exactamente los MISMOS drivers de vuestra carpeta Drivers_AD/ (sin duplicar código)
 #include "../Drivers_AD/drv_baro.h"
 #include "../Drivers_AD/drv_imu.h"
@@ -19,16 +18,19 @@ static int passed_tests = 0;
 void EVALUAR(const char *nombre_prueba, bool condicion, const char *detalle_resultado)
 {
     total_tests++;
-
     if (condicion) {
         passed_tests++;
-        printf("[PASA] %-35s | %s\n", nombre_prueba, detalle_resultado);
+        printf("[PASA]  %-35s | %s\n", nombre_prueba, detalle_resultado);
     } else {
         printf("[FALLA] %-35s | %s\n", nombre_prueba, detalle_resultado);
     }
 }
 
+#ifdef STM32F411xE
+void TEST_RunAll(void)
+#else
 int main(void)
+#endif
 {
     printf("\n=========================================================\n");
     printf(" BANCO DE PRUEBAS AUTOMATICO (AD ASTRA FCC) \n");
@@ -48,32 +50,29 @@ int main(void)
     // 1. PRUEBAS DE BARÓMETROS (BMP388)
     // -------------------------------------------------------------
     float pres1 = 0.0f, temp1 = 0.0f;
-    bool baro1_ok = DRV_BARO_Read(1, &pres1, &temp1); // Lee Barómeto 1 (0x77)
-
+    bool baro1_ok = DRV_BARO_Read(1, &pres1, &temp1); // Lee Barómetro 1 (0x77)
     if (baro1_ok) {
         snprintf(info, sizeof(info), "Lectura: %.2f mBar, %.1f C", pres1, temp1);
     } else {
         snprintf(info, sizeof(info), "Driver devolvio false (Sin hardware / No implementado)");
     }
-
     EVALUAR("Barometro 1 (BMP388 0x77)", baro1_ok, info);
 
     float pres2 = 0.0f, temp2 = 0.0f;
     bool baro2_ok = DRV_BARO_Read(2, &pres2, &temp2); // Lee Barómetro 2 (0x76)
-
     if (baro2_ok) {
         snprintf(info, sizeof(info), "Lectura: %.2f mBar, %.1f C", pres2, temp2);
     } else {
         snprintf(info, sizeof(info), "Driver devolvio false (Sin hardware / No implementado)");
     }
-
     EVALUAR("Barometro 2 (BMP388 0x76)", baro2_ok, info);
 
     // Comparación física entre Barómetro 1 y Barómetro 2
     if (baro1_ok && baro2_ok) {
         float diff_p = fabsf(pres1 - pres2);
-        snprintf(info, sizeof(info), "Dif. Presion: %.2f hPa (Max Tol: %.2f hPa)", diff_p, BARO_DIFF_MAX_TOLERANCE_HPA);
-        EVALUAR("Comparativa Baro 1 vs Baro 2", diff_p <= BARO_DIFF_MAX_TOLERANCE_HPA, info);
+       snprintf(info, sizeof(info), "Dif. Presion: %.2f hPa (Max Tol: %.2f hPa)", diff_p, BARO_DIFF_MAX_TOLERANCE);
+        EVALUAR("Comparativa Baro 1 vs Baro 2", diff_p <= BARO_DIFF_MAX_TOLERANCE, info);
+
     } else {
         EVALUAR("Comparativa Baro 1 vs Baro 2", false, "No evaluable (Barometros sin lectura real)");
     }
@@ -83,7 +82,6 @@ int main(void)
     // -------------------------------------------------------------
     float ax = 0.0f, ay = 0.0f, az = 0.0f;
     bool imu_acc_ok = DRV_IMU_ReadAccel(&ax, &ay, &az);
-
     if (imu_acc_ok) {
         float error_accel = fabsf(az - IMU_GRAVITY_EXPECTED);
         snprintf(info, sizeof(info), "Az leido: %.2f m/s2 (Esperado: %.2f m/s2)", az, IMU_GRAVITY_EXPECTED);
@@ -94,7 +92,6 @@ int main(void)
 
     float gx = 0.0f, gy = 0.0f, gz = 0.0f;
     bool imu_gyr_ok = DRV_IMU_ReadGyro(&gx, &gy, &gz);
-
     if (imu_gyr_ok) {
         float error_gyro = fabsf(gz - IMU_GYRO_EXPECTED);
         snprintf(info, sizeof(info), "Gz leido: %.2f rad/s (Esperado: 0.00)", gz);
@@ -131,5 +128,7 @@ int main(void)
 
     printf("=========================================================\n\n");
 
+#ifndef STM32F411xE
     return 0;
+#endif
 }
